@@ -1,12 +1,12 @@
-name: Push Images to Docker Hub
+name: Push All Linux Images (Exclude Base)
 
 on:
+  workflow_dispatch:
   push:
-    branches: [ main ]
-  workflow_dispatch:   # bisa dijalankan manual
+    branches: [main]
 
 jobs:
-  push-images:
+  push:
     runs-on: ubuntu-latest
     steps:
       - name: Login ke Docker Hub
@@ -15,20 +15,170 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      - name: Pull, Tag, dan Push Kali Linux
+      - name: Pull, tag, push semua image Linux
         run: |
-          docker pull kalilinux/kali-rolling:latest
-          docker tag kalilinux/kali-rolling:latest ${{ secrets.DOCKER_USERNAME }}/kali-rolling:latest
-          docker push ${{ secrets.DOCKER_USERNAME }}/kali-rolling:latest
+          # ============ YANG DILEWATI ============
+          SKIP_LIST=(
+            "ubuntu:22.04" "ubuntu:24.04" "ubuntu:26.04" "ubuntu:latest"
+            "debian:13" "debian:13-slim" "debian:latest"
+            "kalilinux/kali-rolling" "kalilinux/kali-last-release" "kalilinux/kali-linux"
+            "alpine:latest" "alpine:3" "alpine:3.19" "alpine:3.20" "alpine:3.21"
+          )
 
-      - name: Pull, Tag, dan Push Alpine
-        run: |
-          docker pull alpine:latest
-          docker tag alpine:latest ${{ secrets.DOCKER_USERNAME }}/alpine:latest
-          docker push ${{ secrets.DOCKER_USERNAME }}/alpine:latest
+          # ============ YANG MAU DI-PUSH ============
+          # Format: "sumber|target_tag"
+          IMAGES=(
+            # --- Void Linux ---
+            "ghcr.io/void-linux/void-musl:latest|void-linux:musl"
+            "ghcr.io/void-linux/void-glibc:latest|void-linux:glibc"
+            "ghcr.io/void-linux/void-glibc-full:latest|void-linux:glibc-full"
+            "ghcr.io/void-linux/void-musl-full:latest|void-linux:musl-full"
 
-      - name: Pull, Tag, dan Push Ubuntu 26.04
-        run: |
-          docker pull ubuntu:26.04
-          docker tag ubuntu:26.04 ${{ secrets.DOCKER_USERNAME }}/ubuntu:26.04
-          docker push ${{ secrets.DOCKER_USERNAME }}/ubuntu:26.04
+            # --- Arch & Turunan ---
+            "archlinux:latest|archlinux:latest"
+            "archlinux:base|archlinux:base"
+            "archlinux:base-devel|archlinux:base-devel"
+            "manjaro:latest|manjaro:latest"
+            "endeavouros/endeavouros:latest|endeavouros:latest"
+            "garuda/garuda:latest|garuda:latest"
+
+            # --- Red Hat Family ---
+            "fedora:latest|fedora:latest"
+            "fedora:40|fedora:40"
+            "fedora:41|fedora:41"
+            "fedora:42|fedora:42"
+            "centos:stream9|centos:stream9"
+            "centos:stream10|centos:stream10"
+            "rockylinux:9|rockylinux:9"
+            "rockylinux:8|rockylinux:8"
+            "almalinux:9|almalinux:9"
+            "almalinux:8|almalinux:8"
+            "oraclelinux:9|oraclelinux:9"
+            "oraclelinux:8|oraclelinux:8"
+            "amazonlinux:2023|amazonlinux:2023"
+            "amazonlinux:2|amazonlinux:2"
+            "redhat/ubi9:latest|ubi9:latest"
+            "redhat/ubi8:latest|ubi8:latest"
+
+            # --- SUSE ---
+            "opensuse/leap:latest|opensuse-leap:latest"
+            "opensuse/leap:15.6|opensuse-leap:15.6"
+            "opensuse/tumbleweed:latest|opensuse-tumbleweed:latest"
+            "opensuse/slowroll:latest|opensuse-slowroll:latest"
+            "suse/sle15:latest|sle15:latest"
+
+            # --- Debian Family (non-13) ---
+            "debian:12|debian:12"
+            "debian:12-slim|debian:12-slim"
+            "debian:11|debian:11"
+            "debian:11-slim|debian:11-slim"
+            "debian:bookworm|debian:bookworm"
+            "debian:bullseye|debian:bullseye"
+
+            # --- Ubuntu Family (non-22/24/26) ---
+            "ubuntu:20.04|ubuntu:20.04"
+            "ubuntu:18.04|ubuntu:18.04"
+            "ubuntu:16.04|ubuntu:16.04"
+            "ubuntu:rolling|ubuntu:rolling"
+            "ubuntu:devel|ubuntu:devel"
+
+            # --- Alpine Family (non-base) ---
+            "alpinelinux/alpine-make-rootfs:latest|alpine-rootfs:latest"
+            "alpine:edge|alpine:edge"
+
+            # --- Distro Lain ---
+            "gentoo/stage3:latest|gentoo:stage3"
+            "gentoo/stage3:musl|gentoo:stage3-musl"
+            "slackware:latest|slackware:latest"
+            "slackware:current|slackware:current"
+            "funtoo/stage3:latest|funtoo:stage3"
+            "calculate/calculate-utils:latest|calculate:latest"
+            "nixos/nix:latest|nixos:nix"
+            "guix:latest|guix:latest"
+            "clearlinux:latest|clearlinux:latest"
+            "clear-linux-os/base:latest|clear-linux:base"
+
+            # --- Embedded / Ringan ---
+            "busybox:latest|busybox:latest"
+            "busybox:musl|busybox:musl"
+            "alpine:latest|alpine-custom:latest"
+            "scratch|scratch:empty"
+
+            # --- BSD / Non-Linux (opsional, hapus jika tidak mau) ---
+            "freebsd/freebsd:14|freebsd:14"
+            "freebsd/freebsd:13|freebsd:13"
+            "dragonflybsd/dragonfly:latest|dragonflybsd:latest"
+            "netbsd/netbsd:latest|netbsd:latest"
+            "openbsd/openbsd:latest|openbsd:latest"
+
+            # --- Solaris / Illumos ---
+            "omnios/omnios:latest|omnios:latest"
+            "openindiana/openindiana:latest|openindiana:latest"
+            "solaris:latest|solaris:latest"
+
+            # --- Distro Niche ---
+            "kali:latest|kali-custom:latest"
+            "parrotsec/parrot:latest|parrot:latest"
+            "blackarch/blackarch:latest|blackarch:latest"
+            "backbox/backbox:latest|backbox:latest"
+            "devuan/devuan:latest|devuan:latest"
+            "pureos/pureos:latest|pureos:latest"
+            "trisquel/trisquel:latest|trisquel:latest"
+            "mxlinux/mx:latest|mxlinux:latest"
+            "antix/antix:latest|antix:latest"
+            "puppy/puppy:latest|puppy:latest"
+            "tinycore/tinycore:latest|tinycore:latest"
+            "slitaz/slitaz:latest|slitaz:latest"
+            "alpine:3.18|alpine:3.18"
+            "chimera/chimera:latest|chimera:latest"
+            "venom/venom:latest|venom:latest"
+            "bedrock/bedrock:latest|bedrock:latest"
+            "deepin/deepin:latest|deepin:latest"
+            "uos/uos:latest|uos:latest"
+            "openkylin/openkylin:latest|openkylin:latest"
+            "kylin/kylin:latest|kylin:latest"
+          )
+
+          # ============ PROSES ============
+          for item in "${IMAGES[@]}"; do
+            SRC="${item%%|*}"
+            TARGET_TAG="${item##*|}"
+            TARGET="${{ secrets.DOCKER_USERNAME }}/$TARGET_TAG"
+
+            # Cek SKIP_LIST
+            SKIP=false
+            for s in "${SKIP_LIST[@]}"; do
+              if [[ "$SRC" == "$s" ]]; then
+                SKIP=true
+                break
+              fi
+            done
+
+            if [ "$SKIP" = true ]; then
+              echo "⏭️  Lewati: $SRC"
+              continue
+            fi
+
+            # Scratch tidak bisa di-pull
+            if [[ "$SRC" == "scratch" ]]; then
+              echo "⏭️  Lewati (scratch bukan image): $SRC"
+              continue
+            fi
+
+            echo "📥 Pull: $SRC"
+            if ! docker pull "$SRC"; then
+              echo "❌ Gagal pull $SRC (skip)"
+              continue
+            fi
+
+            echo "🏷️  Tag: $SRC -> $TARGET"
+            docker tag "$SRC" "$TARGET"
+
+            echo "🚀 Push: $TARGET"
+            if ! docker push "$TARGET"; then
+              echo "❌ Gagal push $TARGET (skip)"
+              continue
+            fi
+
+            echo "✅ Sukses: $TARGET"
+          done
